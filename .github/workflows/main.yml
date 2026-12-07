@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -22,16 +23,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
+      - name: Locate Android SDK
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "Android SDK: $SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            find /usr/local/lib/android/sdk -maxdepth 5 -type f -name sdkmanager
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract source
         run: |
           mkdir -p source
           unzip -q tingyuan-ai-trader-source.zip -d source
-          echo "Searching for Android project..."
           find source -name gradlew -type f
 
       - name: Build APK
@@ -39,8 +50,7 @@ jobs:
           GRADLEW=$(find source -name gradlew -type f | head -n 1)
 
           if [ -z "$GRADLEW" ]; then
-            echo "ERROR: No gradlew found in ZIP."
-            echo "ZIP contents:"
+            echo "ERROR: No gradlew found in ZIP"
             unzip -l tingyuan-ai-trader-source.zip
             exit 1
           fi
